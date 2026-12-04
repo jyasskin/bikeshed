@@ -85,6 +85,8 @@ KNOWN_KEYS = {
     ),
     "Highlight Theme": Metadata("Highlight Theme", "highlightTheme", joins.joinValue, parsers.parseHighlightTheme),
     "Legacy Highlights": Metadata("Legacy Highlights", "legacyHighlights", joins.joinList, parsers.parseCommaSeparated),
+    "Lean-Import": Metadata("Lean-Import", "leanImports", joins.joinList, parsers.parseLiteralList),
+    "Lean-Namespace": Metadata("Lean-Namespace", "leanNamespace", joins.joinValue, parsers.parseLiteral),
     "Ignore Can I Use Url Failure": Metadata(
         "Ignore Can I Use Url Failure",
         "ignoreCanIUseUrlFailure",
@@ -133,6 +135,7 @@ KNOWN_KEYS = {
         joins.joinDict,
         parsers.parseInlineTagCommand,
     ),
+    "Invariant Class": Metadata("Invariant Class", "invariantClass", joins.joinValue, parsers.parseLiteral),
     "Issue Class": Metadata("Issue Class", "issueClass", joins.joinValue, parsers.parseLiteral),
     "Issue Tracker Template": Metadata(
         "Issue Tracker Template",

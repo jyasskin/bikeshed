@@ -1698,8 +1698,9 @@ These keys control how Bikeshed parses Markdown, shorthands, custom elements, co
 	: <dfn>Issue Class</dfn>
 	: <dfn>Assertion Class</dfn>
 	: <dfn>Advisement Class</dfn>
-	:: Specify the class name given to paragraphs using the [[#notes-etc|note/issue/assertion/advisement markup shorthands]].
-		They default to `note`, `issue`, `assertion`, and `advisement`, respectively.
+	: <dfn>Invariant Class</dfn>
+	:: Specify the class name given to paragraphs using the [[#notes-etc|note/issue/assertion/advisement/invariant markup shorthands]].
+		They default to `note`, `issue`, `assertion`, `advisement`, and `invariant`, respectively.
 
 	: <dfn>Informative Classes</dfn>
 	:: A comma-separated list of classes that should be considered "informative" or "non-normative"--
@@ -1898,6 +1899,31 @@ These keys integrate test suites (including Web Platform Tests), browser support
 	: <dfn>Tracking Vector Title</dfn>
 	:: The `title` attribute text for the tracking vector inline SVG or external image.
 		Defaults to `There is a tracking vector here.`.
+</dl>
+
+
+### Lean Formalization Metadata ### {#md-lean}
+
+These keys configure [[#lean|Lean formalization annotations]] for the specification
+and emit corresponding `<meta>` elements and normalized `data-lean-*` attributes in the output HTML.
+
+<dl dfn-for=metadata export>
+	: <dfn>Lean-Namespace</dfn>
+	:: A single valid Lean namespace identifier (e.g., `Widget`).
+		When present, Bikeshed emits `<meta name="lean-namespace" content="...">` and derives `<Lean-Namespace>.Generated`
+		for `<meta name="lean-module" content="...">` and `data-lean-module` attributes on opted-in definitions
+		(omitted on `lean-manual` bindings).
+		Bikeshed also qualifies derived `data-lean-name` values with this namespace
+		unless the name is already qualified with it or starts with `_root_.`
+		(never prepended to `lean-manual` bindings).
+		Downstream compilers such as `bikeshed2lean` also automatically import `<Lean-Namespace>.Manual`
+		when a sibling `Manual.lean` file exists next to the generated output.
+
+	: <dfn>Lean-Import</dfn>
+	:: A valid Lean module identifier for a referenced specification to import
+		(in addition to the implicit `import Bikeshed2Lean` and any auto-detected sibling `<Lean-Namespace>.Manual`).
+		May be specified multiple times;
+		each entry is preserved in declaration order and deduplicated.
 </dl>
 
 
@@ -2472,21 +2498,30 @@ and won't be seen in the actual document source.
 </ul>
 
 
-Notes, Issues, Assertions, Advisements {#notes-etc}
--------------------------------------------------
+Notes, Issues, Assertions, Advisements, Invariants {#notes-etc}
+---------------------------------------------------------------
 
 The Markdown processor specially recognizes paragraphs starting with
 "Issue: ",
 "Advisement: ",
 "Assertion: ",
+"Invariant: ",
 "Note: ",
 or "Note, ",
 and will add a matching class to the paragraph automatically.
-These classes default to `.issue`, `.advisement`, `.assertion`, and `.note`,
+These classes default to `.issue`, `.advisement`, `.assertion`, `.invariant`, and `.note`,
 but can be customized with the metadatas
-<a>Issue Class</a>, <a>Advisement Class</a>, <a>Assertion Class</a>, and <a>Note Class</a>.
+<a>Issue Class</a>, <a>Advisement Class</a>, <a>Assertion Class</a>, <a>Invariant Class</a>, and <a>Note Class</a>.
 (However, the default classes receive styling from the default stylesheet,
 so make sure you provide your own styling if you change them.)
+
+Paragraphs starting with "Invariant: " receive a `<span class="marker">Invariant:</span>` prefix,
+and whenever a document contains at least one element with the <a>Invariant Class</a>
+(either via the "Invariant: " shorthand or an explicit `<p class="invariant">` / `<div class="invariant">`),
+Bikeshed automatically injects the built-in `style-invariant` stylesheet (`invariant.css`).
+Unlike `.note` and `.example`,
+invariants are normative and are not included in <a>Informative Classes</a>.
+The inline `<assert>` and `<div assert>` mechanism ([[#id-assert]]) is separate and unchanged.
 
 The `.example` class <strong>does not</strong> have an "Example: " prefix equivalent
 (because examples are virtually never a single paragraph),
@@ -5567,6 +5602,407 @@ The containers hold other elements, and modify their semantics:
 	* <dfn>Comment</dfn> (<dfn>C</dfn>) - represents a comment in the railroad diagram, to aid in reading or provide additional information.  This is often used as the repetition value of a <a>OneOrMore</a> or <a>ZeroOrMore</a> to provide information about the repetitions, like how many are allowed.
 	* <dfn>Skip</dfn> (<dfn>S</dfn>) - represents nothing, an empty option.  This is rarely necessary to use explicitly, as containers like [=railroad/Optional=] use it automatically, but it's occasionally useful when writing out a <a>Choice</a> element where one option is to do nothing.
 </ul>
+
+<!-- Big Text: lean
+
+█▌    █████▌  ███▌  █    █▌
+█▌    █▌     ▐█ ▐█  █▌   █▌
+█▌    █▌     █▌  █▌ ██▌  █▌
+█▌    ████   █▌  █▌ █▌▐█ █▌
+█▌    █▌     █████▌ █▌  ██▌
+█▌    █▌     █▌  █▌ █▌   █▌
+█████ █████▌ █▌  █▌ █▌   ▐█
+-->
+
+Lean Annotations {#lean}
+========================
+
+Bikeshed provides first-class syntax, validation, and HTML normalization
+for Lean 4 formalization annotations.
+Bikeshed itself does not compile prose to Lean;
+instead, it parses short `lean` and `lean-*` authoring attributes
+into internal `bs-lean` / `bs-lean-*` DOM attributes (`Element.rareBs`),
+validates metadata and attribute values,
+computes deterministic normalized symbol metadata on definitions,
+reflects only the 15 [[#lean-attrs-public|public `data-lean-*` attributes]]
+onto opted-in `<dfn>` elements (and anonymous opted-in `<div algorithm>`s) in published HTML
+(aligned with [spec-dfn-contract](https://github.com/speced/spec-dfn-contract)),
+and preserves all 19 input `bs-lean*` attributes (plus the 3 derived attributes) on the in-memory DOM for downstream compilers.
+
+See [[#md-lean]] for the 2 document-level `Lean-*` metadata keys
+(`Lean-Namespace` and `Lean-Import`).
+
+
+Opt-In Scoping and the Optional Bare `lean` Attribute {#lean-scoping}
+---------------------------------------------------------------------
+
+Specification content is opted out of Lean formalization by default,
+allowing authors to formalize a spec incrementally without altering unrelated prose.
+
+An element opts in when it carries the bare `lean` attribute
+**or any other `lean-*` attribute except `lean-ignore`**.
+The bare `lean` attribute is therefore only required when opting in an element
+that carries no other `lean-*` attribute
+(for example, `<section lean>` or `<h2 lean>`).
+Whenever another `lean-*` attribute such as `lean-kind`, `lean-name`, or `lean-manual` is already present,
+bare `lean` may be omitted.
+In published HTML,
+Bikeshed always reflects `data-lean-name` (along with any other applicable [[#lean-attrs-public|public `data-lean-*` attributes]])
+onto every opted-in `<dfn>` and anonymous algorithm `<div>`,
+and never emits bare `data-lean`, `data-lean-ignore`, `data-lean-manual`,
+any other [[#lean-attrs-internal|internal-only attribute]],
+or any `data-lean-*` attribute on non-`<dfn>` containers.
+
+<div class=example id=example-lean-optin>
+	<xmp highlight=html>
+		<h2 lean-kind="set" lean-type="Char">Tokens</h2>
+		<p>A <dfn export>digit rune</dfn> is a code point in the range U+0030 (0) to U+0039 (9), inclusive.</p>
+		<p lean-ignore>This explanatory paragraph is skipped.</p>
+
+		<h2>Other Prose</h2>
+		<p>This section is opted out by default,
+		but a single definition can opt in directly:
+		the <dfn export lean-kind="const" lean-type="Nat">max retries</dfn> is 3.</p>
+	</xmp>
+</div>
+
+Scoping follows Bikeshed's document structure:
+
+* **Headings (`<h2>` through `<h6>`)**:
+	A Lean attribute on a heading applies to subsequent sibling elements
+	until the next heading of equal or higher level within the same container.
+	A sub-heading with `lean-ignore` suspends opt-in for that subsection only,
+	after which the enclosing heading's scope resumes.
+* **Containers (`<section>`, `<div>`, `<table>`, `<dl>`, `<ul>`, `<ol>`, `<tr>`, `<li>`, `<dt>`, `<dd>`)**:
+	Container-level attributes (`lean-kind`, `lean-effect`,
+	`lean-context-params`, `lean-type`, `lean-params`, `lean-state-type`)
+	propagate to descendants unless overridden or reset by `lean-ignore`.
+	Scoped `lean-params` and `lean-type` are inherited only by descendants whose effective `lean-kind` matches the scope's `lean-kind`.
+	All container-level `lean-*` attributes remain in-memory (`bs-lean*`) and are stripped from published HTML.
+* **Single elements (`<p>`, `<dfn>`, `<div algorithm>`)**:
+	Individual paragraphs, definitions, or algorithm blocks can opt in even inside an opted-out section.
+* **Opt-out with `lean-ignore`**:
+	Adding `lean-ignore` to a heading, container, paragraph, list item, or `<dfn>`
+	excludes that subtree from Lean normalization and compilation.
+	`lean-ignore` never acts as an opt-in attribute and is never serialized into HTML.
+* **Non-normative elements**:
+	`<pre>`, `<script>`, `<style>`,
+	elements with any class in [=Informative Classes=],
+	and elements with `.warning`, `.xxx`, or `.domintro`
+	are always skipped automatically.
+* **Parameter `<dfn><var>` elements**:
+	A `<dfn>` whose sole child is a `<var>` element
+	(Bikeshed's named-parameter definition idiom)
+	and which carries no `lean-*` opt-in attribute
+	is not treated as a standalone Lean symbol.
+	Likewise, a `<var lean-type="...">` inside an opted-out paragraph
+	does not opt in the enclosing paragraph.
+
+
+Normalization, Propagation, and Name Derivation {#lean-normalization}
+---------------------------------------------------------------------
+
+During document processing,
+Bikeshed normalizes all opted-in definitions so downstream tools and indexers
+can read consistent [[#lean-attrs-public|public `data-lean-*` attributes]] directly from `<dfn>` elements
+(and anonymous `<div algorithm>` elements) in published HTML,
+while stripping internal-only attributes and all non-`<dfn>` container attributes during HTML cleanup:
+
+* **`lean-manual` bindings**:
+	When `lean-manual` is present on a `<dfn>` (or propagated from an enclosing single-`<dfn>` `<p>` or `<div algorithm>`),
+	Bikeshed sets `data-lean-name` to the verbatim `lean-manual` target if `data-lean-name` is not already set,
+	and reflects any applicable public attributes (such as `data-lean-kind`, `data-lean-params`, `data-lean-ret`, `data-lean-effect`).
+	When `lean-ctor` is also set on a qualified `lean-manual` target (such as `Ns.Parent.ctor`),
+	Bikeshed automatically derives `data-lean-member-of="Parent"`.
+	`lean-manual` itself stays internal (`bs-lean-manual`) and is not emitted as `data-lean-manual`.
+	Bikeshed never prepends [=Lean-Namespace=] and never attaches `data-lean-module` to `lean-manual` bindings.
+* **Algorithm blocks (`<div algorithm>`)**:
+	Bikeshed inspects header `<p>` elements before the first `<ol>`, `<ul>`, or `<dl>`.
+	If there is exactly one non-ignored header `<dfn>`,
+	the attributes `lean-manual`, `lean-name`, `lean-kind`, `lean-effect`, `lean-params`,
+	`lean-context-params`, `lean-ret`, `lean-type`, `lean-value-type`, `lean-refined-type`,
+	`lean-elem-fn`, and `lean-list-helper`
+	propagate from the `<div>` onto that `<dfn>` unless already set on the `<dfn>`
+	(and the `<div>` itself emits no `data-lean-*` attributes).
+	If there are no header `<dfn>`s and the `<div>` is opted in,
+	Bikeshed normalizes the `<div>` itself as an anonymous algorithm,
+	reflecting `data-lean-name` (derived from `data-algorithm` or `id`),
+	default `data-lean-kind="algorithm"`,
+	`data-lean-module` derived as `<Lean-Namespace>.Generated` from [=Lean-Namespace=] (unless `lean-manual` is set),
+	and any other applicable public `data-lean-*` attributes directly on the `<div>`.
+* **Paragraphs (`<p>`)**:
+	When a `<p>` contains a single non-ignored `<dfn>`,
+	the same single-`<dfn>` attributes propagate from `<p>` onto that `<dfn>`
+	(without forcing `lean-manual` onto a `<dfn>` that already carries its own opt-in attribute).
+	When a `<p>` contains multiple `<dfn>`s,
+	paragraph-level attributes are not forced onto individual `<dfn>`s.
+	Paragraph-style struct fields (`<dfn for="struct-name">field</dfn>` in possessive or `has a` field prose referencing a local opted-in `lean-kind="struct"` `<dfn>`)
+	are automatically opted in (unless `lean-ignore` is set) with derived `data-lean-field`, `data-lean-member-of`, `data-lean-name`, and `data-lean-module`.
+	Similarly, `lean-kind="set"` `<dfn>`s whose prose states `is a <a>set-family</a>` automatically derive `data-lean-member-of`.
+* **Prose sum types (`lean-kind="sum"`)**:
+	When a `<p>` contains a single `<dfn>` with `lean-kind="sum"`,
+	any sibling `<dfn>` in the same `<p>` whose `for` attribute references that sum type
+	is automatically normalized with `data-lean-kind="sum"`,
+	`data-lean-member-of` set to the sum type's local name,
+	`data-lean-ctor` derived from the variant's text
+	(with any redundant trailing words shared with the sum type stripped),
+	`data-lean-name`, and `data-lean-module`.
+* **Enum and struct containers (`<table>`, `<dl>`, `<ul>`) and state machines**:
+	When a `<table>`, `<dl>`, or `<ul>` has effective `lean-kind="enum"` and a `lean-name`,
+	that `lean-name` propagates as `data-lean-member-of` to inner `<dfn>` constructors
+	(while the container itself emits no `data-lean-*` attributes in published HTML).
+	When a `<dl>` has effective `lean-kind="struct"` and a `lean-name`,
+	that `lean-name` propagates as `data-lean-member-of` to inner field `<dfn>`s inside `<dt>` elements
+	(auto-deriving `data-lean-field` from each `<dfn>`'s primary text and omitting `data-lean-kind="struct"` on the field `<dfn>`s,
+	while stripping all `data-lean-*` attributes from the `<dl>` itself).
+	Similarly, `<dt><dfn>` elements inside a state-machine `<dl>` automatically derive
+	`data-lean-kind="enum"`, `data-lean-member-of` (from `lean-state-type` or the algorithm name),
+	`data-lean-ctor` (stripping a trailing `state` word unless overridden via `lean-ctor`),
+	`data-lean-name`, and `data-lean-module`.
+* **Heading-hosted definitions (`<h2 dfn>`–`<h6 dfn>`, `<hN dfn algorithm>`)**:
+	A heading element carrying `dfn` (normalized by Bikeshed with `data-dfn-type`) is itself a definition host:
+	when opted in, it reflects only the 15 public attributes in [[#lean-attrs-public]]
+	(defaulting `data-lean-kind="algorithm"` when `algorithm` is present and neither `lean-kind` nor `lean-manual` is set)
+	without propagating its definition-specific attributes into the surrounding section scope.
+	Non-definition headings (`<h2>`–`<h6>` without `dfn`) continue to act purely as scoping containers and emit no `data-lean-*` attributes in published HTML.
+* **Automatic `data-lean-kind` and `data-lean-value-type` inference**:
+	When `lean-kind` is omitted on an opted-in non-manual, non-field `<dfn>` or container
+	(and no enclosing container scope fixes `lean-kind`),
+	Bikeshed infers `data-lean-kind` from standard markup and prose structure:
+	`state-machine` vs `algorithm` on `<div algorithm>` (checking for a `<dl class=switch>` or `state machine` `<dl>`),
+	`lookup-table` vs `enum` on `<table>` (`<th><a>` header links vs `lean-name` + `<dfn>` entries),
+	`struct` vs `enum` on `<dl>` (`initially` field prose vs plain constructors),
+	`enum` on `<ul>`,
+	and `struct`, `sum`, `set-family`, `unit`, `lookup-table`, `alias`, `algorithm`, `const`, `set`, or `predicate` on paragraph `<dfn>`s.
+	(`lean-kind="grammar"` and `lean-manual` kinds are never guessed and remain explicit.)
+	Similarly, when `lean-refined-type` is set without `lean-value-type`,
+	Bikeshed defaults `data-lean-value-type` to the qualified refined type name (`<Lean-Namespace>.<RefinedType>`).
+	Explicit `lean-kind` and `lean-value-type` attributes always override these inferred defaults.
+* **Deterministic `data-lean-name` derivation**:
+	When no explicit `lean-name` is supplied,
+	Bikeshed derives a local identifier from the `<dfn>`'s primary linking text
+	(or `Parent.member` when a struct field, state-machine state, `lean-ctor`, or `enum` member has `data-lean-member-of`):
+
+	* `set` → `isPascalCase` (preserving an existing leading `isX` prefix).
+	* `type`, `struct`, `enum`, `sum`, `set-family`, `grammar` → `PascalCase`.
+	* `const`, `predicate`, `algorithm`, `state-machine`, `unit`, `lookup-table`, `alias` (and enum/state constructors) → `lowerCamelCase`.
+
+	If [=Lean-Namespace=] is configured,
+	Bikeshed qualifies `data-lean-name` as `<Namespace>.<localName>`
+	unless it already starts with `<Namespace>.` or `_root_.`.
+
+
+Validation Rules {#lean-validation}
+-----------------------------------
+
+Bikeshed validates all Lean metadata and element attributes during preprocessing
+and reports fatal errors for:
+
+* Unknown `lean-*`, `data-lean-*`, or `bs-lean-*` attributes (catching typos such as `lean-nmae` or `data-lean-bogus`, as well as author-written derived-only attributes `data-lean-module`, `data-lean-member-of`, and `data-lean-field`).
+* Invalid `lean-kind` values not in [[#lean-kinds]] or invalid `lean-effect` values not in [[#lean-effects]].
+* Invalid Lean identifiers on identifier attributes
+	(`lean-name`, `lean-ctor`, `lean-spec-name-fn`,
+	`lean-elem-fn`, `lean-list-helper`, `lean-refined-type`, `lean-state-type`,
+	as well as [=Lean-Namespace=] and [=Lean-Import=]).
+* Empty `lean-value-type` attributes.
+* Conflicting `lean-manual` and `lean-ignore` on the same element.
+
+
+Cross-Spec Linking and External Manifests {#lean-cross-spec}
+------------------------------------------------------------
+
+Bikeshed resolves cross-spec autolinks using its standard anchor mechanisms—
+`spec-data` / `anchors.bsdata` for published specifications
+and `<pre class=anchors>` datablocks for local or synthetic specifications.
+Downstream compilers such as `bikeshed2lean` map those resolved `(spec, fragment-id)` anchors
+to Lean symbols by loading generated or hand-authored `*.lean-manifest.json` files
+via `--import-manifest`.
+Compiled Lean files implicitly emit `import Bikeshed2Lean` and `open Bikeshed2Lean`,
+while referencing symbols from other imported modules by their fully-qualified Lean names.
+
+
+Lean Attribute and Value Reference {#lean-reference}
+----------------------------------------------------
+
+### Authoring Attributes (`lean` / `lean-*`) ### {#lean-attrs}
+
+Bikeshed's HTML parser accepts the 19 `lean` / `lean-*` authoring attributes below
+(and stores them internally as `bs-lean` / `bs-lean-*` in `Element.rareBs` for in-memory consumers).
+Published HTML reflects **only the 15 public attributes** in [[#lean-attrs-public]]
+(12 author-input attributes plus 3 output-only derived attributes: `data-lean-module`, `data-lean-member-of`, and `data-lean-field`)
+on opted-in `<dfn>` elements, heading-hosted definitions (`<h2>`–`<h6>` carrying `dfn`), and anonymous opted-in `<div algorithm>`s;
+the **7 internal-only authoring attributes** in [[#lean-attrs-internal]]
+and all attributes on non-definition containers (including plain scoping headings) are never serialized into published HTML.
+
+#### Public Reflected Attributes (15 `data-lean-*` on `<dfn>` / `<hN dfn>` / Anonymous `<div algorithm>`) #### {#lean-attrs-public}
+
+: `lean-name` (`data-lean-name`)
+:: Explicit or derived local/qualified Lean declaration name; always emitted on opted-in `<dfn>`s and anonymous `<div algorithm>`s.
+
+: `data-lean-module` *(derived output-only)*
+:: Lean module identifier emitted on generated definitions (`<Lean-Namespace>.Generated` when [=Lean-Namespace=] is set; omitted on `lean-manual` bindings).
+
+: `lean-kind` (`data-lean-kind`)
+:: Semantic construct kind; must be one of the 14 values in [[#lean-kinds]].
+	Optional on non-manual, non-grammar definitions and containers (inferred from DOM/prose when omitted); explicit values always override inference.
+
+: `lean-params` (`data-lean-params`)
+:: Explicit Lean parameter binder list (e.g., `(input : String) (limit : Nat)`).
+	Optional for concrete algorithms and predicates whose parameter types can be inferred from header prose, Web IDL setter slots, or declarative subjects; explicit values always override inference.
+
+: `lean-context-params` (`data-lean-context-params`)
+:: Ambient context parameters threaded into grammar rules or algorithms.
+	Optional on downstream callers and grammar rules (compilers propagate declared context parameters transitively and discover optional `Option <Struct>` grammar context from `non-null <ref>` / switch prose); explicit values always override inference.
+
+: `lean-ret` (`data-lean-ret`)
+:: Explicit Lean return type expression for an algorithm or predicate.
+	Optional when return types can be inferred from header prose, `<ol>` returns, or effect conventions; explicit values always override inference.
+
+: `lean-effect` (`data-lean-effect`)
+:: Calling/effect convention for an algorithm; must be one of the 8 values in [[#lean-effects]].
+	Optional when inferable from algorithm steps (`throw`, error enums, `return failure`, position advances, or receiver mutation); explicit values always override inference.
+
+: `lean-type` (`data-lean-type`)
+:: Lean element, constant, field, or `<var>` type expression (reflected on `<dfn>`s; stays internal on `<var>` and containers).
+
+: `lean-value-type` (`data-lean-value-type`)
+:: Lean value type represented by a set, predicate, or constructor when used as a type noun in prose (must be non-empty).
+	Optional when `lean-refined-type` is set (defaults to the qualified refined type name) or on constructors with `optionally with a <type-ref>` prose; explicit values always override inference.
+
+: `lean-refined-type` (`data-lean-refined-type`)
+:: Generates a proof-carrying refinement `structure` named by this identifier for a predicate `<dfn>`.
+
+: `data-lean-member-of` *(derived output-only)*
+:: Names the parent `struct`, `enum`, `sum`, `set-family`, state-machine state type, or qualified manual constructor parent of a member `<dfn>`.
+
+: `data-lean-field` *(derived output-only)*
+:: Derived Lean field identifier on a `struct` member `<dfn>`.
+
+: `lean-ctor` (`data-lean-ctor`)
+:: Explicit or derived Lean constructor identifier for an `enum`, `sum`, `set-family`, or state-machine state `<dfn>`.
+
+: `lean-elem-fn` (`data-lean-elem-fn`)
+:: Element-level predicate/helper function associated with a container or set definition.
+
+: `lean-list-helper` (`data-lean-list-helper`)
+:: Auxiliary list-level helper name emitted for a `set` or `predicate`.
+
+#### Internal-Only Attributes (7 In-Memory `bs-lean*`, Stripped from Published HTML) #### {#lean-attrs-internal}
+
+: `lean` (`bs-lean`)
+:: Boolean opt-in marker; optional whenever any other `lean-*` attribute except `lean-ignore` is present.
+
+: `lean-ignore` (`bs-lean-ignore`)
+:: Boolean opt-out marker excluding an element or heading scope from Lean processing.
+
+: `lean-manual` (`bs-lean-manual`)
+:: Binds a definition or algorithm verbatim to a hand-written Lean declaration (reflected via `data-lean-name` without namespace qualification).
+
+: `lean-deriving` (`bs-lean-deriving`)
+:: Comma-separated Lean `deriving` clauses for an emitted `structure` or `inductive`.
+
+: `lean-spec-name-fn` (`bs-lean-spec-name-fn`)
+:: Name of an auxiliary spec-string formatting function generated for an `enum`.
+
+: `lean-state-type` (`bs-lean-state-type`)
+:: Lean inductive type name for a state machine's states (propagates as `data-lean-member-of` to state `<dt><dfn>`s; compilers also derive the state machine's environment struct name from this type by replacing a trailing `State` with `Env` or appending `Env`), or an associated handler state struct name.
+	Optional on non-state-machine algorithms paired with a sibling `<dl>` struct or referencing bare fields of a unique local struct; explicit values always override inference.
+
+: `lean-injectable` (`bs-lean-injectable`)
+:: Declares injectable helper hooks or parameters for an algorithm.
+
+
+### Valid `lean-kind` Values ### {#lean-kinds}
+
+: `type`
+:: Primitive or external data type declaration.
+
+: `const`
+:: Named constant value (character, byte, integer, or string literal).
+
+: `set`
+:: Character, byte, or value membership predicate.
+
+: `set-family`
+:: Indexed family of related sets compiled to an `inductive` enum and a `.contains` dispatch function.
+
+: `predicate`
+:: Boolean predicate over structured values (optionally generating a refinement struct via `lean-refined-type`).
+
+: `enum`
+:: Finite enumeration defined via a `<table>`, `<dl>`, `<ul>`, or state-machine states.
+
+: `sum`
+:: Tagged union (`inductive`) defined in prose with sibling variant `<dfn>`s.
+
+: `lookup-table`
+:: Key-to-value lookup table defined via a `<table>`.
+
+: `struct`
+:: Record `structure` whose fields are declared by `<dfn for="...">` field paragraphs
+	or `<dl lean-kind="struct">` entries (auto-deriving `data-lean-field` and `data-lean-member-of`).
+
+: `unit`
+:: Atomic grammar unit (single token or fixed multi-token sequence).
+
+: `grammar`
+:: Declarative prose grammar rule.
+
+: `algorithm`
+:: Imperative or declarative specification algorithm.
+
+: `state-machine`
+:: Pointer-driven state-machine algorithm with `<dl>` state cases and ranked termination.
+
+: `alias`
+:: Thin alias forwarding to a target Lean symbol inferred from prose
+	(via `conversely` parentheticals, negated sibling predicates, or linked references).
+
+
+### Valid `lean-effect` Values ### {#lean-effects}
+
+: `pure`
+:: Total pure function with no monadic effect (default).
+
+: `option`
+:: Partial computation returning `Option`.
+
+: `except`
+:: Fallible computation returning `Except` with the effective error type.
+
+: `parse`
+:: Parser computation accumulating diagnostic errors and returning an optional result.
+
+: `state-machine`
+:: Ranked pointer state machine executing in a state-machine monad.
+
+: `mut-pos`
+:: Algorithm mutating a position/pointer variable over an input sequence.
+
+: `mut-self`
+:: Algorithm mutating and returning its primary receiver (`this` / subject) value.
+
+: `mut-queue`
+:: Algorithm mutating a queue/list receiver in place.
+
+
+### Loop and State-Machine Termination Notes ### {#lean-loop-termination}
+
+Loop and state-machine termination measures are written as visible `<p class="note">Termination: ...</p>` notes
+inside the loop's `<li>` (or state-machine container) rather than via HTML attributes,
+keeping termination arguments readable for human readers alongside formal proof compilers.
+For example:
+
+```html
+<li>
+  <p>While <var>count</var> is greater than 0:</p>
+  <p class="note">Termination: each iteration strictly decreases <var>count</var>.</p>
+  <ol>
+    <li><p>Decrease <var>count</var> by 1.</p></li>
+  </ol>
+</li>
+```
+
 
 <!-- Big Text: source
 

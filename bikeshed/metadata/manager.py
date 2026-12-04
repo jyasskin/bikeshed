@@ -83,10 +83,13 @@ class MetadataManager:
         self.informativeClasses: list[str] = []
         self.inlineGithubIssues: bool = False
         self.inlineTagCommands: dict[str, str] = {}
+        self.invariantClass: str = "invariant"
         self.issueClass: str = "issue"
         self.issues: list[tuple[str, str]] = []
         self.issueTrackerTemplate: str | None = None
         self.legacyHighlights: list[str] = ["webidl"]
+        self.leanImports: list[str] = []
+        self.leanNamespace: str | None = None
         self.lineNumbers: bool = False
         self.linkCheckerTimeout: parsers.LinkCheckerTimeout = parsers.LinkCheckerTimeout()
         self.linkDefaults: t.LinkDefaultsT = defaultdict(list)
@@ -661,6 +664,9 @@ def parseDoc(doc: t.SpecT) -> None:
     for el in h.findByClass(doc, "replace-with-assertion-class"):
         el.removeClass("replace-with-assertion-class")
         el.addClass(doc.md.assertionClass)
+    for el in h.findByClass(doc, "replace-with-invariant-class"):
+        el.removeClass("replace-with-invariant-class")
+        el.addClass(doc.md.invariantClass)
     for el in h.findByClass(doc, "replace-with-advisement-class"):
         el.removeClass("replace-with-advisement-class")
         el.addClass(doc.md.advisementClass)

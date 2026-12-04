@@ -82,6 +82,7 @@ _HEADING_CLOSING_RES = {
 }
 _MULTILINE_HEADING_ID_RE = re.compile(r"\s*\{\s*#([^ }]+)\s*\}\s*$")
 _NOTE_START_RE = re.compile(r"(note[:,])(\s*)(.*)", re.I)
+_INVARIANT_START_RE = re.compile(r"(invariant:)(\s*)(.*)", re.I)
 _ISSUE_PAREN_START_RE = re.compile(r"issue\(([^)]+)\):(.*)", re.I)
 _BLOCK_MATH_DISPLAY_RE = re.compile(r"""(?<![\w._:-])display\s*=\s*(?:"block"|'block'|block(?:\s|>|/|$))""", re.I)
 _RAW_BLOCK_START_CHARS = frozenset("=-#*_+:>0123456789")
@@ -434,7 +435,7 @@ def _parseParagraphOpener(
     lineNum: int,
     contentNodes: list[ParserNode],
 ) -> tuple[list[ParserNode], list[ParserNode], list[ParserNode]]:
-    """Classify a paragraph's leading admonition prefix (`Note:`, `Issue:`, `Assert:`, `Advisement:`), returning `(prefixNodes, contentNodes, endTags)`."""
+    """Classify a paragraph's leading admonition prefix (`Note:`, `Invariant:`, `Issue:`, `Assert:`, `Advisement:`), returning `(prefixNodes, contentNodes, endTags)`."""
     endTags: list[ParserNode] = [EndTag(tag="p")]
     if contentNodes and isinstance(contentNodes[0], RawText):
         firstText = contentNodes[0].text
@@ -450,6 +451,17 @@ def _parseParagraphOpener(
                 ]
                 if matchNote.group(2):
                     prefixNodes.append(RawText(text=matchNote.group(2)))
+                return prefixNodes, contentNodes, endTags
+            if matchInv := _INVARIANT_START_RE.match(firstText):
+                contentNodes = sliceFirstText(contentNodes, matchInv.start(3))
+                prefixNodes = [
+                    makeStartTag("p", lineNum, {"class": "replace-with-invariant-class"}),
+                    makeStartTag("span", lineNum, {"class": "marker"}),
+                    RawText(text=matchInv.group(1)),
+                    EndTag(tag="span"),
+                ]
+                if matchInv.group(2):
+                    prefixNodes.append(RawText(text=matchInv.group(2)))
                 return prefixNodes, contentNodes, endTags
             if lowerPrefix.startswith("issue:"):
                 contentNodes = sliceFirstText(contentNodes, 6)

@@ -33,6 +33,7 @@ from . import (
     idl,
     includes,
     language,
+    lean,
     links,
     lint,
     mdn,
@@ -393,6 +394,7 @@ class Spec:
 
                 cddl.processCDDL(self)
             dfns.annotateDfns(self)
+            lean.processLean(self)
         with self.timer.phase("processDocument: def tables"):
             datablocks.formatArgumentdefTables(self)
             datablocks.formatElementdefTables(self)
@@ -425,6 +427,7 @@ class Spec:
         with self.timer.phase("processDocument: syntax highlighting"):
             highlight.addSyntaxHighlighting(self)
         with self.timer.phase("processDocument: boilerplate & references"):
+            addInvariantStyles(self)
             boilerplate.addBikeshedBoilerplate(self)
             boilerplate.addDarkmodeIndicators(self)
             fingerprinting.addTrackingVector(self)
@@ -745,6 +748,13 @@ def addDomintroStyles(doc: Spec) -> None:
         return
 
     doc.extraJC.addDomintro()
+
+
+def addInvariantStyles(doc: Spec) -> None:
+    if not h.hasByClass(doc, doc.md.invariantClass):
+        return
+
+    doc.extraJC.addInvariant()
 
 
 def prepTR(doc: t.SpecT) -> None:

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import re
 
-from . import config, h, t
+from . import config, h, lean, t
 from . import messages as m
 
 _CSS_CLASS_TYPES = config.maybeTypes.union(config.linkTypeToDfnType["propdesc"])
@@ -137,6 +137,27 @@ def cleanupHTML(doc: t.SpecT) -> None:
         for el in h.findByAttr(doc, attrName, ordered=False):
             if el.tag not in dfnElements:
                 el.removeAttr(attrName)
+
+    # Strip internal `data-lean*` attributes and any `data-lean*` on non-`<dfn>` elements
+    # (preserving only `PUBLIC_DATA_LEAN_ATTRS` on opted-in `<dfn>`s, heading-hosted dfns
+    # `<h2..h6 data-dfn-type>`, and anonymous `<div data-algorithm>`s).
+    # Internal `bs-lean*` attributes in `Element.rareBs` are preserved for in-memory consumers.
+    for el in doc.document.iterElements():
+        if not el.attrs:
+            continue
+        isPublicLeanHost = (
+            (el.tag == "dfn" and not el.hasAttr("bs-lean-ignore"))
+            or (el.tag in dfnElements and el.hasAttr("data-dfn-type") and not el.hasAttr("bs-lean-ignore"))
+            or (el.tag == "div" and el.hasAttr("data-algorithm") and el.hasAttr("bs-anonymous-lean-algo"))
+        )
+        toRemove = [
+            k
+            for k in el.attrs
+            if (k == "data-lean" or k.startswith("data-lean-"))
+            and (not isPublicLeanHost or k not in lean.PUBLIC_DATA_LEAN_ATTRS)
+        ]
+        if toRemove:
+            el.removeAttr(*toRemove)
 
     # Remove the internal-use-only detail of whether export/noexport is manual or default.
     for el in h.findByAttr(doc, "data-export", ordered=False):

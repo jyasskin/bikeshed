@@ -1,0 +1,33 @@
+.invariant {
+    margin: 1em auto;
+    padding: .5em;
+    border: .5em;
+    border-left-style: solid;
+    page-break-inside: avoid;
+    border-color: #6a5acd;
+    background: #f3f1fc;
+    color: black;
+    overflow: auto;
+}
+.invariant > p:first-child {
+    margin-top: 0;
+}
+.invariant > p:last-child {
+    margin-bottom: 0;
+}
+.invariant::before, .invariant > .marker {
+    text-transform: uppercase;
+    padding-right: 1em;
+    color: #483d8b;
+    font-weight: bold;
+}
+@media (prefers-color-scheme: dark) {
+    .invariant {
+        border-color: #9370db;
+        background: rgba(255, 255, 255, .05);
+        color: #ddd;
+    }
+    .invariant::before, .invariant > .marker {
+        color: #c4b5fd;
+    }
+}

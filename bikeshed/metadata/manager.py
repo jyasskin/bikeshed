@@ -88,8 +88,9 @@ class MetadataManager:
         self.issues: list[tuple[str, str]] = []
         self.issueTrackerTemplate: str | None = None
         self.legacyHighlights: list[str] = ["webidl"]
-        self.leanImports: list[str] = []
+        self.leanImports: list[parsers.LeanImport] = []
         self.leanNamespace: str | None = None
+        self.leanRoot: str = "lean"
         self.lineNumbers: bool = False
         self.linkCheckerTimeout: parsers.LinkCheckerTimeout = parsers.LinkCheckerTimeout()
         self.linkDefaults: t.LinkDefaultsT = defaultdict(list)

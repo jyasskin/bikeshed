@@ -281,13 +281,31 @@ def derivedLeanModule(namespace: str | None) -> str | None:
     return f"{ns}.Generated" if ns else None
 
 
+def _isValidRelSubDir(path: str) -> bool:
+    """Validate a relative repository subdirectory path ('.' or slash-separated segments without '..')."""
+    if not path or any(ch.isspace() for ch in path):
+        return False
+    if path == ".":
+        return True
+    if path.startswith("/") or path.endswith("/") or "\\" in path:
+        return False
+    parts = path.split("/")
+    return all(part not in ("", ".", "..") for part in parts)
+
+
 def _validateMetadata(doc: t.SpecT) -> None:
     md = doc.md
     if md.leanNamespace and not isValidLeanIdent(md.leanNamespace):
         m.die(f"Invalid Lean-Namespace identifier '{md.leanNamespace}'.")
+    if not _isValidRelSubDir(md.leanRoot):
+        m.die(f"Invalid Lean-Root path '{md.leanRoot}'. Expected '.' or a relative directory path.")
     for imp in md.leanImports:
-        if not isValidLeanIdent(imp):
-            m.die(f"Invalid Lean-Import module identifier '{imp}'.")
+        if not isValidLeanIdent(imp.module):
+            m.die(f"Invalid Lean-Import module identifier '{imp.module}'.")
+        if not imp.git:
+            m.die(f"Invalid Lean-Import git URL '{imp.git}'.")
+        if imp.subDir is not None and not _isValidRelSubDir(imp.subDir):
+            m.die(f"Invalid Lean-Import subDir '{imp.subDir}'. Expected '.' or a relative directory path.")
 
 
 def _validateElementAttrs(el: t.ElementT) -> None:
@@ -346,6 +364,7 @@ def _emitHeadMeta(doc: t.SpecT) -> None:
         assert mod is not None
         doc.head.appendChild(h.E.meta({"name": "lean-module", "content": mod}))
         doc.head.appendChild(h.E.meta({"name": "lean-namespace", "content": doc.md.leanNamespace}))
+        doc.head.appendChild(h.E.meta({"name": "lean-root", "content": doc.md.leanRoot}))
 
 
 def _isNonNormative(el: t.ElementT, informativeClasses: frozenset[str]) -> bool:

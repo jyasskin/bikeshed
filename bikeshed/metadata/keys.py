@@ -85,8 +85,9 @@ KNOWN_KEYS = {
     ),
     "Highlight Theme": Metadata("Highlight Theme", "highlightTheme", joins.joinValue, parsers.parseHighlightTheme),
     "Legacy Highlights": Metadata("Legacy Highlights", "legacyHighlights", joins.joinList, parsers.parseCommaSeparated),
-    "Lean-Import": Metadata("Lean-Import", "leanImports", joins.joinList, parsers.parseLiteralList),
+    "Lean-Import": Metadata("Lean-Import", "leanImports", joins.joinList, parsers.parseLeanImport),
     "Lean-Namespace": Metadata("Lean-Namespace", "leanNamespace", joins.joinValue, parsers.parseLiteral),
+    "Lean-Root": Metadata("Lean-Root", "leanRoot", joins.joinValue, parsers.parseLiteral),
     "Ignore Can I Use Url Failure": Metadata(
         "Ignore Can I Use Url Failure",
         "ignoreCanIUseUrlFailure",

@@ -36,6 +36,30 @@ def parseLiteralList(key: str, val: str, lineNum: str | int | None) -> list[str]
     return [val]
 
 
+@dataclasses.dataclass(frozen=True)
+class LeanImport:
+    module: str
+    git: str
+    rev: str | None = None
+    subDir: str | None = "lean"
+
+
+def parseLeanImport(key: str, val: str, lineNum: str | int | None) -> list[LeanImport]:
+    parts = val.split()
+    if len(parts) < 2 or len(parts) > 4:
+        m.die(
+            f"{key} expects '<Namespace> <git-url> [<rev> [<subDir>]]' (2 to 4 tokens), got '{val}'.",
+            lineNum=lineNum,
+        )
+        return []
+    module = parts[0]
+    git = parts[1]
+    rev = parts[2] if len(parts) >= 3 else None
+    rawSubDir = parts[3] if len(parts) >= 4 else "lean"
+    subDir: str | None = None if rawSubDir == "." else rawSubDir
+    return [LeanImport(module=module, git=git, rev=rev, subDir=subDir)]
+
+
 def parseFixedList(key: str, val: str, validValues: list[str], lineNum: str | int | None) -> str | None:
     val = val.lower()
     if val in validValues:

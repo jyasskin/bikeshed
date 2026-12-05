@@ -1922,12 +1922,26 @@ and emit corresponding `<meta>` elements and normalized `data-lean-*` attributes
 		and automatically emit `public import <Lean-Namespace>.Prelude`
 		when a sibling `Prelude.lean` file exists next to the generated output.
 
+	: <dfn>Lean-Root</dfn>
+	:: A relative directory path (or `.` for the repository root) identifying the Lean package directory
+		within the specification's [=Repository=].
+		Defaults to `lean`.
+		When [=Lean-Namespace=] is set,
+		Bikeshed emits `<meta name="lean-root" content="...">` in `<head>`.
+
 	: <dfn>Lean-Import</dfn>
-	:: A valid Lean module identifier for a referenced specification to import
-		(emitted as `public import <Module>` in addition to the implicit `public import Bikeshed2Lean`
-		and any auto-detected sibling `<Lean-Namespace>.Prelude`).
+	:: Declares an upstream Lean specification dependency using 2 to 4 whitespace-separated tokens:
+		`<Namespace> <git-url> [<rev> [<subDir>]]`.
+		`<Namespace>` must be a valid Lean module identifier,
+		`<git-url>` is a Git URL or local Git repository path,
+		optional `<rev>` pins a branch/tag/commit (omitting `<rev>` tracks the repository's default branch),
+		and optional `<subDir>` specifies the Lean package directory inside that repository
+		(defaulting to `lean`; `.` means the repository root with no `subDir` field).
+		Bare single-token `Lean-Import: <Namespace>` declarations are rejected with a fatal error.
 		May be specified multiple times;
-		each entry is preserved in declaration order and deduplicated.
+		each entry is preserved in declaration order and deduplicated by module name when emitting
+		`public import <Namespace>` (in addition to the implicit `public import Bikeshed2Lean`
+		and any auto-detected sibling `<Lean-Namespace>.Prelude`).
 </dl>
 
 
@@ -5639,8 +5653,8 @@ onto opted-in `<dfn>` elements (and anonymous opted-in `<div algorithm>`s) in pu
 (aligned with [spec-dfn-contract](https://github.com/speced/spec-dfn-contract)),
 and preserves all 19 input `bs-lean*` attributes (plus the 3 derived attributes) on the in-memory DOM for downstream compilers.
 
-See [[#md-lean]] for the 2 document-level `Lean-*` metadata keys
-(`Lean-Namespace` and `Lean-Import`).
+See [[#md-lean]] for the 3 document-level `Lean-*` metadata keys
+(`Lean-Namespace`, `Lean-Root`, and `Lean-Import`).
 
 
 Opt-In Scoping and the Optional Bare `lean` Attribute {#lean-scoping}
@@ -5810,6 +5824,8 @@ and reports fatal errors for:
 
 * Unknown `lean-*`, `data-lean-*`, or `bs-lean-*` attributes (catching typos such as `lean-nmae` or `data-lean-bogus`, as well as author-written derived-only attributes `data-lean-module`, `data-lean-member-of`, and `data-lean-field`).
 * Invalid `lean-kind` values not in [[#lean-kinds]] or invalid `lean-effect` values not in [[#lean-effects]].
+* Invalid [=Lean-Root=] paths or malformed [=Lean-Import=] entries
+	(such as bare single-token `Lean-Import: <Namespace>`, invalid `<subDir>`, or more than 4 tokens).
 * Invalid Lean identifiers on identifier attributes
 	(`lean-name`, `lean-ctor`, `lean-spec-name-fn`,
 	`lean-elem-fn`, `lean-list-helper`, `lean-refined-type`, `lean-state-type`,
@@ -5825,9 +5841,10 @@ Bikeshed resolves cross-spec autolinks using its standard anchor mechanisms—
 `spec-data` / `anchors.bsdata` for published specifications
 and `<pre class=anchors>` datablocks for local or synthetic specifications.
 Downstream compilers such as `bikeshed2lean` map those resolved `(spec, fragment-id)` anchors
-to Lean symbols by loading generated or hand-authored `*.lean-manifest.json` files
-via `--import-manifest`.
-Compiled Lean files implicitly emit `import Bikeshed2Lean` and `open Bikeshed2Lean`,
+to Lean symbols by discovering `*.lean-manifest.json` files from resolved Lake packages
+(via `LEAN_SRC_PATH` or `lake-manifest.json` + `.lake/package-overrides.json`)
+or loading explicit manifests via `--import-manifest`.
+Compiled Lean `module` files implicitly emit `public import Bikeshed2Lean` and `open Bikeshed2Lean`,
 while referencing symbols from other imported modules by their fully-qualified Lean names.
 
 

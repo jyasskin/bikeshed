@@ -9,6 +9,7 @@ import unittest
 
 from bikeshed import InputSource, Spec, h, lean, retrieve
 from bikeshed import messages as m
+from bikeshed.metadata.parsers import LeanImport
 
 
 def _buildSpec(
@@ -55,15 +56,28 @@ class TestBikeshedLeanSupport(unittest.TestCase):
             "<p>A <dfn export>alpha token</dfn> is U+0041.</p>\n",
             extraMetadata=(
                 "Lean-Namespace: Synth\n"
-                "Lean-Import: Upstream\n"
+                "Lean-Import: UpstreamA https://example.test/upstream-a\n"
+                "Lean-Import: UpstreamB https://example.test/upstream-b main\n"
+                "Lean-Import: UpstreamC https://example.test/upstream-c v1 .\n"
+                "Lean-Import: UpstreamD /local/repo dev pkg/lean\n"
             ),
         )
         try:
             self.assertEqual([x for x in msgs if "FATAL" in x or "ERROR" in x], [])
             self.assertEqual(doc.md.leanNamespace, "Synth")
-            self.assertEqual(doc.md.leanImports, ["Upstream"])
+            self.assertEqual(doc.md.leanRoot, "lean")
+            self.assertEqual(
+                doc.md.leanImports,
+                [
+                    LeanImport(module="UpstreamA", git="https://example.test/upstream-a", rev=None, subDir="lean"),
+                    LeanImport(module="UpstreamB", git="https://example.test/upstream-b", rev="main", subDir="lean"),
+                    LeanImport(module="UpstreamC", git="https://example.test/upstream-c", rev="v1", subDir=None),
+                    LeanImport(module="UpstreamD", git="/local/repo", rev="dev", subDir="pkg/lean"),
+                ],
+            )
             self.assertIn('<meta content="Synth.Generated" name="lean-module">', html)
             self.assertIn('<meta content="Synth" name="lean-namespace">', html)
+            self.assertIn('<meta content="lean" name="lean-root">', html)
             dfn = h.findFirstByTag(doc.body, "dfn")
             assert dfn is not None
             self.assertEqual(
@@ -83,6 +97,19 @@ class TestBikeshedLeanSupport(unittest.TestCase):
             self.assertEqual(h.idMap(doc)["s1"].get("bs-lean-kind"), "set")
         finally:
             doc.close()
+
+        # Verify custom Lean-Root (relative dir and '.') emits matching `<meta name="lean-root">`.
+        for customRoot in ("formal/lean", "."):
+            docRoot, msgsRoot, htmlRoot = _buildSpec(
+                "<p>Plain.</p>\n",
+                extraMetadata=f"Lean-Namespace: Synth\nLean-Root: {customRoot}\n",
+            )
+            try:
+                self.assertEqual([x for x in msgsRoot if "FATAL" in x or "ERROR" in x], [])
+                self.assertEqual(docRoot.md.leanRoot, customRoot)
+                self.assertIn(f'<meta content="{customRoot}" name="lean-root">', htmlRoot)
+            finally:
+                docRoot.close()
 
     def test_heading_and_section_scopes_with_ignore_override(self) -> None:
         doc, msgs, _html = _buildSpec(
@@ -244,7 +271,14 @@ class TestBikeshedLeanSupport(unittest.TestCase):
 <p><dfn id='bad5' lean-manual='Nat' lean-ignore>conflict</dfn></p>
 <p><dfn id='bad6' lean-name='123bad'>bad ident</dfn></p>
 """,
-            extraMetadata="Lean-Namespace: 123Bad\nLean-Import: 456Bad\n",
+            extraMetadata=(
+                "Lean-Namespace: 123Bad\n"
+                "Lean-Root: ../escape\n"
+                "Lean-Import: BareOnly\n"
+                "Lean-Import: Too Many Tokens Here Extra\n"
+                "Lean-Import: 456Bad https://example.test/bad\n"
+                "Lean-Import: GoodMod https://example.test/good main ../badsub\n"
+            ),
         )
         try:
             joined = "\n".join(msgs)
@@ -255,7 +289,11 @@ class TestBikeshedLeanSupport(unittest.TestCase):
             self.assertIn("cannot have both 'lean-manual' and 'lean-ignore'", joined)
             self.assertIn("expects a valid Lean identifier", joined)
             self.assertIn("Invalid Lean-Namespace identifier", joined)
-            self.assertIn("Invalid Lean-Import module identifier", joined)
+            self.assertIn("Invalid Lean-Root path '../escape'", joined)
+            self.assertIn("expects '<Namespace> <git-url> [<rev> [<subDir>]]' (2 to 4 tokens), got 'BareOnly'", joined)
+            self.assertIn("expects '<Namespace> <git-url> [<rev> [<subDir>]]' (2 to 4 tokens), got 'Too Many Tokens Here Extra'", joined)
+            self.assertIn("Invalid Lean-Import module identifier '456Bad'", joined)
+            self.assertIn("Invalid Lean-Import subDir '../badsub'", joined)
         finally:
             doc.close()
 

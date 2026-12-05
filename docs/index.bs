@@ -1917,12 +1917,15 @@ and emit corresponding `<meta>` elements and normalized `data-lean-*` attributes
 		Bikeshed also qualifies derived `data-lean-name` values with this namespace
 		unless the name is already qualified with it or starts with `_root_.`
 		(never prepended to `lean-manual` bindings).
-		Downstream compilers such as `bikeshed2lean` also automatically import `<Lean-Namespace>.Manual`
-		when a sibling `Manual.lean` file exists next to the generated output.
+		Downstream compilers such as `bikeshed2lean` emit Lean `module` files using a 5-layer package layout
+		(`<NS>.Prelude` → `<NS>.Generated` → `<NS>.Spec` → `<NS>.Proofs.*` + `<NS>.Solution` → `<NS>`)
+		and automatically emit `public import <Lean-Namespace>.Prelude`
+		when a sibling `Prelude.lean` file exists next to the generated output.
 
 	: <dfn>Lean-Import</dfn>
 	:: A valid Lean module identifier for a referenced specification to import
-		(in addition to the implicit `import Bikeshed2Lean` and any auto-detected sibling `<Lean-Namespace>.Manual`).
+		(emitted as `public import <Module>` in addition to the implicit `public import Bikeshed2Lean`
+		and any auto-detected sibling `<Lean-Namespace>.Prelude`).
 		May be specified multiple times;
 		each entry is preserved in declaration order and deduplicated.
 </dl>

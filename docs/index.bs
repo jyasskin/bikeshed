@@ -1699,8 +1699,9 @@ These keys control how Bikeshed parses Markdown, shorthands, custom elements, co
 	: <dfn>Assertion Class</dfn>
 	: <dfn>Advisement Class</dfn>
 	: <dfn>Invariant Class</dfn>
-	:: Specify the class name given to paragraphs using the [[#notes-etc|note/issue/assertion/advisement/invariant markup shorthands]].
-		They default to `note`, `issue`, `assertion`, `advisement`, and `invariant`, respectively.
+	: <dfn>Theorem Class</dfn>
+	:: Specify the class name given to paragraphs using the [[#notes-etc|note/issue/assertion/advisement/invariant/theorem markup shorthands]].
+		They default to `note`, `issue`, `assertion`, `advisement`, `invariant`, and `theorem`, respectively.
 
 	: <dfn>Informative Classes</dfn>
 	:: A comma-separated list of classes that should be considered "informative" or "non-normative"--
@@ -2498,20 +2499,21 @@ and won't be seen in the actual document source.
 </ul>
 
 
-Notes, Issues, Assertions, Advisements, Invariants {#notes-etc}
----------------------------------------------------------------
+Notes, Issues, Assertions, Advisements, Invariants, Theorems {#notes-etc}
+-------------------------------------------------------------------------
 
 The Markdown processor specially recognizes paragraphs starting with
 "Issue: ",
 "Advisement: ",
 "Assertion: ",
 "Invariant: ",
+"Theorem: ",
 "Note: ",
 or "Note, ",
 and will add a matching class to the paragraph automatically.
-These classes default to `.issue`, `.advisement`, `.assertion`, `.invariant`, and `.note`,
+These classes default to `.issue`, `.advisement`, `.assertion`, `.invariant`, `.theorem`, and `.note`,
 but can be customized with the metadatas
-<a>Issue Class</a>, <a>Advisement Class</a>, <a>Assertion Class</a>, <a>Invariant Class</a>, and <a>Note Class</a>.
+<a>Issue Class</a>, <a>Advisement Class</a>, <a>Assertion Class</a>, <a>Invariant Class</a>, <a>Theorem Class</a>, and <a>Note Class</a>.
 (However, the default classes receive styling from the default stylesheet,
 so make sure you provide your own styling if you change them.)
 
@@ -2519,8 +2521,13 @@ Paragraphs starting with "Invariant: " receive a `<span class="marker">Invariant
 and whenever a document contains at least one element with the <a>Invariant Class</a>
 (either via the "Invariant: " shorthand or an explicit `<p class="invariant">` / `<div class="invariant">`),
 Bikeshed automatically injects the built-in `style-invariant` stylesheet (`invariant.css`).
+Similarly,
+paragraphs starting with "Theorem: " receive a `<span class="marker">Theorem:</span>` prefix,
+and whenever a document contains at least one element with the <a>Theorem Class</a>
+(either via the "Theorem: " shorthand or an explicit `<p class="theorem">` / `<div class="theorem">`),
+Bikeshed automatically injects the built-in `style-theorem` stylesheet (`theorem.css`).
 Unlike `.note` and `.example`,
-invariants are normative and are not included in <a>Informative Classes</a>.
+invariants and theorems are normative and are not included in <a>Informative Classes</a>.
 The inline `<assert>` and `<div assert>` mechanism ([[#id-assert]]) is separate and unchanged.
 
 The `.example` class <strong>does not</strong> have an "Example: " prefix equivalent

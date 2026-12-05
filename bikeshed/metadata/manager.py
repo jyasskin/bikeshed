@@ -130,6 +130,7 @@ class MetadataManager:
         self.slimBuildArtifact: bool = False
         self.statusText: list[str] = []
         self.testSuite: str | None = None
+        self.theoremClass: str = "theorem"
         self.title: str | None = None
         self.toggleDiffs: bool = False
         self.TR: str | None = None
@@ -667,6 +668,9 @@ def parseDoc(doc: t.SpecT) -> None:
     for el in h.findByClass(doc, "replace-with-invariant-class"):
         el.removeClass("replace-with-invariant-class")
         el.addClass(doc.md.invariantClass)
+    for el in h.findByClass(doc, "replace-with-theorem-class"):
+        el.removeClass("replace-with-theorem-class")
+        el.addClass(doc.md.theoremClass)
     for el in h.findByClass(doc, "replace-with-advisement-class"):
         el.removeClass("replace-with-advisement-class")
         el.addClass(doc.md.advisementClass)

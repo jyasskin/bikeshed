@@ -383,6 +383,90 @@ Invariant: Custom class invariant holds.
         finally:
             doc.close()
 
+    def test_theorem_block_shorthand_metadata_and_cleanup(self) -> None:
+        doc, msgs, html = _buildSpec(
+            """
+<section lean>
+<h2>Theorem Parity</h2>
+
+<p class=theorem id='thm-html' lean-name='roundtripThm'>Encoding then decoding returns the original bytes.</p>
+
+<div class=theorem id='thm-div'>
+  <p>Every valid input parses without error.</p>
+</div>
+
+<p>To <dfn export id='algo-with-thm'>compute tag</dfn> given <var>x</var>:</p>
+
+Theorem: For every token, normalizing is idempotent.
+
+<ol>
+  <li><p>Return <var>x</var>.</p></li>
+</ol>
+</section>
+""",
+            extraMetadata="Lean-Namespace: Synth\n",
+        )
+        try:
+            self.assertEqual([x for x in msgs if "FATAL" in x or "ERROR" in x], [])
+            byId = h.idMap(doc)
+            thmClasses = byId["thm-html"].classes
+            assert thmClasses is not None
+            self.assertIn("theorem", thmClasses)
+            # Non-definition `.theorem` elements must not leak `data-lean-*` into published HTML.
+            self.assertEqual(lean.extractDataLeanAttrs(byId["thm-html"]), {})
+            self.assertNotIn("roundtripThm", html)
+            # Intervening `Theorem:` between `<p>To <dfn>...</dfn>:</p>` and `<ol>` preserves algorithm inference.
+            self.assertEqual(byId["algo-with-thm"].get("data-lean-kind"), "algorithm")
+            self.assertEqual(byId["algo-with-thm"].get("data-lean-name"), "Synth.computeTag")
+            self.assertIn("/* Boilerplate: style-theorem */", html)
+            self.assertNotIn("/* Boilerplate: style-invariant */", html)
+            self.assertIn(
+                '<p class="theorem"><span class="marker">Theorem:</span> For every token, normalizing is idempotent.</p>',
+                html,
+            )
+            # Verify `theorem` is not treated as an informative class in Bikeshed.
+            self.assertNotIn("theorem", doc.md.informativeClasses)
+            self.assertNotIn("theorem", doc.informativeClassSet)
+            # Verify `theorem` is not prematurely added to VALID_LEAN_KINDS.
+            self.assertNotIn("theorem", lean.VALID_LEAN_KINDS)
+        finally:
+            doc.close()
+
+        # Verify `style-theorem` is omitted when the document contains no theorem blocks.
+        docPlain, msgsPlain, htmlPlain = _buildSpec("<p>Plain paragraph.</p>\n")
+        try:
+            self.assertEqual([x for x in msgsPlain if "FATAL" in x or "ERROR" in x], [])
+            self.assertNotIn("/* Boilerplate: style-theorem */", htmlPlain)
+        finally:
+            docPlain.close()
+
+    def test_theorem_class_metadata_override(self) -> None:
+        doc, msgs, html = _buildSpec(
+            """
+<section lean>
+<h2>Custom Theorem Class</h2>
+
+<p>To <dfn export id='algo-custom-thm'>compute custom</dfn>:</p>
+
+Theorem: Custom class theorem holds.
+
+<ol>
+  <li><p>Return true.</p></li>
+</ol>
+</section>
+""",
+            extraMetadata="Lean-Namespace: Synth\nTheorem Class: custom-thm\n",
+        )
+        try:
+            self.assertEqual([x for x in msgs if "FATAL" in x or "ERROR" in x], [])
+            byId = h.idMap(doc)
+            self.assertEqual(byId["algo-custom-thm"].get("data-lean-kind"), "algorithm")
+            self.assertNotIn("custom-thm", doc.informativeClassSet)
+            self.assertIn('<p class="custom-thm"><span class="marker">Theorem:</span> Custom class theorem holds.</p>', html)
+            self.assertIn("/* Boilerplate: style-theorem */", html)
+        finally:
+            doc.close()
+
     def test_removed_attrs_rejected(self) -> None:
         doc, msgs, _ = _buildSpec(
             "<p>A <dfn lean-kind='type' lean-manual='String' lean-pred='X.isY'>bad</dfn>.</p>\n",

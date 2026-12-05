@@ -1405,7 +1405,10 @@ def processLean(doc: t.SpecT) -> None:
         return
     for el in doc.body.iterElements():
         _validateElementAttrs(el)
-    informativeClasses = getattr(doc, "informativeClassSet", frozenset({"note", "example", "non-normative", "informative"}))
+    # Exclude `.theorem` (and custom `Theorem Class`) during Lean inference/walking
+    # while leaving `doc.informativeClassSet` intact for normative link checks.
+    theoremClass = doc.md.theoremClass or "theorem"
+    informativeClasses = doc.informativeClassSet | {"theorem", theoremClass}
     root = h.findFirstByTag(doc.body, "main") or doc.body
     structForMap: dict[str, str] = {}
     setFamilyForMap: dict[str, str] = {}

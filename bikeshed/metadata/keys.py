@@ -203,6 +203,7 @@ KNOWN_KEYS = {
     "Status": Metadata("Status", "rawStatus", joins.joinValue, parsers.parseLiteral),
     "Test Suite": Metadata("Test Suite", "testSuite", joins.joinValue, parsers.parseLiteral),
     "Text Macro": Metadata("Text Macro", "customTextMacros", joins.joinList, parsers.parseTextMacro),
+    "Theorem Class": Metadata("Theorem Class", "theoremClass", joins.joinValue, parsers.parseLiteral),
     "Title": Metadata("Title", "title", joins.joinValue, parsers.parseLiteral),
     "Toggle Diffs": Metadata("Toggle Diffs", "toggleDiffs", joins.joinValue, parsers.parseBoolean),
     "TR": Metadata("TR", "TR", joins.joinValue, parsers.parseLiteral),

@@ -428,6 +428,7 @@ class Spec:
             highlight.addSyntaxHighlighting(self)
         with self.timer.phase("processDocument: boilerplate & references"):
             addInvariantStyles(self)
+            addTheoremStyles(self)
             boilerplate.addBikeshedBoilerplate(self)
             boilerplate.addDarkmodeIndicators(self)
             fingerprinting.addTrackingVector(self)
@@ -755,6 +756,13 @@ def addInvariantStyles(doc: Spec) -> None:
         return
 
     doc.extraJC.addInvariant()
+
+
+def addTheoremStyles(doc: Spec) -> None:
+    if not h.hasByClass(doc, doc.md.theoremClass):
+        return
+
+    doc.extraJC.addTheorem()
 
 
 def prepTR(doc: t.SpecT) -> None:

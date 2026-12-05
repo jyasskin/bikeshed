@@ -83,6 +83,7 @@ _HEADING_CLOSING_RES = {
 _MULTILINE_HEADING_ID_RE = re.compile(r"\s*\{\s*#([^ }]+)\s*\}\s*$")
 _NOTE_START_RE = re.compile(r"(note[:,])(\s*)(.*)", re.I)
 _INVARIANT_START_RE = re.compile(r"(invariant:)(\s*)(.*)", re.I)
+_THEOREM_START_RE = re.compile(r"(theorem:)(\s*)(.*)", re.I)
 _ISSUE_PAREN_START_RE = re.compile(r"issue\(([^)]+)\):(.*)", re.I)
 _BLOCK_MATH_DISPLAY_RE = re.compile(r"""(?<![\w._:-])display\s*=\s*(?:"block"|'block'|block(?:\s|>|/|$))""", re.I)
 _RAW_BLOCK_START_CHARS = frozenset("=-#*_+:>0123456789")
@@ -435,11 +436,11 @@ def _parseParagraphOpener(
     lineNum: int,
     contentNodes: list[ParserNode],
 ) -> tuple[list[ParserNode], list[ParserNode], list[ParserNode]]:
-    """Classify a paragraph's leading admonition prefix (`Note:`, `Invariant:`, `Issue:`, `Assert:`, `Advisement:`), returning `(prefixNodes, contentNodes, endTags)`."""
+    """Classify a paragraph's leading admonition prefix (`Note:`, `Invariant:`, `Theorem:`, `Issue:`, `Assert:`, `Advisement:`), returning `(prefixNodes, contentNodes, endTags)`."""
     endTags: list[ParserNode] = [EndTag(tag="p")]
     if contentNodes and isinstance(contentNodes[0], RawText):
         firstText = contentNodes[0].text
-        if firstText and firstText[0] in "nNiIaA":
+        if firstText and firstText[0] in "nNiIaAtT":
             lowerPrefix = firstText[:11].lower()
             if matchNote := _NOTE_START_RE.match(firstText):
                 contentNodes = sliceFirstText(contentNodes, matchNote.start(3))
@@ -462,6 +463,17 @@ def _parseParagraphOpener(
                 ]
                 if matchInv.group(2):
                     prefixNodes.append(RawText(text=matchInv.group(2)))
+                return prefixNodes, contentNodes, endTags
+            if matchThm := _THEOREM_START_RE.match(firstText):
+                contentNodes = sliceFirstText(contentNodes, matchThm.start(3))
+                prefixNodes = [
+                    makeStartTag("p", lineNum, {"class": "replace-with-theorem-class"}),
+                    makeStartTag("span", lineNum, {"class": "marker"}),
+                    RawText(text=matchThm.group(1)),
+                    EndTag(tag="span"),
+                ]
+                if matchThm.group(2):
+                    prefixNodes.append(RawText(text=matchThm.group(2)))
                 return prefixNodes, contentNodes, endTags
             if lowerPrefix.startswith("issue:"):
                 contentNodes = sliceFirstText(contentNodes, 6)

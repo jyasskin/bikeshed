@@ -95,6 +95,9 @@ class JCManager:
     def addInvariant(self) -> None:
         self._addCSS("invariant")
 
+    def addTheorem(self) -> None:
+        self._addCSS("theorem")
+
     def addSyntaxHighlighting(self, theme: str = "monokai", grammars: dict[str, t.Any] | None = None) -> Script:
         script = self._addJS("microlighter", "highlight")
         if not script.styles and theme != "none":

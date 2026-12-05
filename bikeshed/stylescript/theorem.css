@@ -1,0 +1,33 @@
+.theorem {
+    margin: 1em auto;
+    padding: .5em;
+    border: .5em;
+    border-left-style: solid;
+    page-break-inside: avoid;
+    border-color: #0f766e;
+    background: #f0fdfa;
+    color: black;
+    overflow: auto;
+}
+.theorem > p:first-child {
+    margin-top: 0;
+}
+.theorem > p:last-child {
+    margin-bottom: 0;
+}
+.theorem::before, .theorem > .marker {
+    text-transform: uppercase;
+    padding-right: 1em;
+    color: #115e59;
+    font-weight: bold;
+}
+@media (prefers-color-scheme: dark) {
+    .theorem {
+        border-color: #2dd4bf;
+        background: rgba(255, 255, 255, .05);
+        color: #ddd;
+    }
+    .theorem::before, .theorem > .marker {
+        color: #5eead4;
+    }
+}

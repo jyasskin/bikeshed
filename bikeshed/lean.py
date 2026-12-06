@@ -382,6 +382,29 @@ def validateLeanSignature(sig: str) -> str | None:
     return None
 
 
+def _authoredLeanAttrName(el: t.ElementT, bsKey: str) -> str:
+    """Return the attribute spelling the author wrote (`data-lean-*` vs `lean-*`)."""
+    shortKey = bsKey[3:] if bsKey.startswith("bs-") else bsKey
+    dataKey = "data-" + shortKey
+    if el.attrs and dataKey in el.attrs:
+        return dataKey
+    return shortKey
+
+
+def _checkScopedParamsAndType(el: t.ElementT, attrs: Mapping[str, str], scope: _LeanScope) -> None:
+    """Diagnose container-level `lean-params`/`lean-type` that would silently no-op without an active `lean-kind`."""
+    if scope.kind is not None:
+        return
+    for bsKey in ("bs-lean-params", "bs-lean-type"):
+        if bsKey in attrs:
+            displayKey = _authoredLeanAttrName(el, bsKey)
+            m.die(
+                f"Scoped '{displayKey}' on <{el.tag}> requires an active 'lean-kind' on this element or an enclosing scope "
+                "(otherwise it has no effect on descendant definitions).",
+                el=el,
+            )
+
+
 def _validateElementAttrs(
     el: t.ElementT,
     theoremClasses: frozenset[str] = frozenset({"theorem"}),
@@ -414,21 +437,21 @@ def _validateElementAttrs(
         if k not in VALID_BS_LEAN_ATTRS:
             continue
         val = v.strip()
-        displayKey = ("data-" + k[3:]) if ("data-" + k[3:]) in _INPUT_PUBLIC_DATA_LEAN_ATTRS else k[3:]
+        displayKey = _authoredLeanAttrName(el, k)
         if k == "bs-lean-kind" and val not in VALID_LEAN_KINDS:
             m.die(
-                f"Invalid lean-kind '{val}'. Expected one of: {', '.join(sorted(VALID_LEAN_KINDS))}.",
+                f"Invalid {displayKey} '{val}'. Expected one of: {', '.join(sorted(VALID_LEAN_KINDS))}.",
                 el=el,
             )
         elif k == "bs-lean-effect" and val not in VALID_LEAN_EFFECTS:
             m.die(
-                f"Invalid lean-effect '{val}'. Expected one of: {', '.join(sorted(VALID_LEAN_EFFECTS))}.",
+                f"Invalid {displayKey} '{val}'. Expected one of: {', '.join(sorted(VALID_LEAN_EFFECTS))}.",
                 el=el,
             )
         elif k in _IDENT_ATTRS and val and not isValidLeanIdent(val):
             m.die(f"Attribute '{displayKey}' expects a valid Lean identifier, got '{val}'.", el=el)
         elif k == "bs-lean-value-type" and not val:
-            m.die("Attribute 'data-lean-value-type' expects a non-empty Lean type expression.", el=el)
+            m.die(f"Attribute '{displayKey}' expects a non-empty Lean type expression.", el=el)
         elif k == "bs-lean-signature":
             if not isInsideTheorem(el, theoremClasses):
                 m.die("Attribute 'lean-signature' is only allowed on theorem elements or items inside a theorem block.", el=el)
@@ -1313,7 +1336,9 @@ def _walkScope(
                         child.set("bs-lean-kind", "algorithm")
                     _normalizeDfn(doc, child, base)
             elif hasLeanOptInAttr(attrs):
-                headingStack.append((level, base.childFrom(child)))
+                newHeadingScope = base.childFrom(child)
+                _checkScopedParamsAndType(child, attrs, newHeadingScope)
+                headingStack.append((level, newHeadingScope))
             continue
 
         scope = currentScope()
@@ -1497,6 +1522,8 @@ def _walkScope(
 
         if tag in _CONTAINER_SCOPING_TAGS or tag in ("main", "tbody", "thead", "tfoot", "td", "th", "span", "em", "strong", "code"):
             childScope = scope.childFrom(child)
+            if tag in ("section", "div"):
+                _checkScopedParamsAndType(child, attrs, childScope)
             _walkScope(doc, child, childScope, informativeClasses, structForMap, setFamilyForMap, unitForSet, lookupTableRefs)
 
 

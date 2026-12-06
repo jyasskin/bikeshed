@@ -310,7 +310,7 @@ class TestBikeshedLeanSupport(unittest.TestCase):
         )
         try:
             joined = "\n".join(msgs)
-            self.assertIn("Attribute 'data-lean-value-type' expects a non-empty Lean type expression.", joined)
+            self.assertIn("Attribute 'lean-value-type' expects a non-empty Lean type expression.", joined)
             byId = h.idMap(doc)
             # Manual type dfn does not inherit heading-scoped set params.
             self.assertIsNone(byId["atom-t"].get("data-lean-params"))
@@ -336,7 +336,7 @@ class TestBikeshedLeanSupport(unittest.TestCase):
         )
         try:
             joined = "\n".join(msgs)
-            self.assertIn("Attribute 'data-lean-refined-type' expects a valid Lean identifier", joined)
+            self.assertIn("Attribute 'lean-refined-type' expects a valid Lean identifier", joined)
             byId = h.idMap(doc)
             self.assertEqual(byId["p-ref"].get("data-lean-refined-type"), "SafeToken")
             self.assertIn('data-lean-refined-type="SafeToken"', html)
@@ -1056,6 +1056,22 @@ The [=default tag=] is non-empty.
             try:
                 joined = "\n".join(mBad)
                 self.assertIn(expectedSubstr, joined, f"Expected {expectedSubstr!r} for {body!r}, got: {joined}")
+            finally:
+                dBad.close()
+
+    def test_scoped_params_and_type_require_lean_kind_and_authored_error_spelling(self) -> None:
+        # Scoped `lean-params` / `lean-type` on a heading or `<section>` without an active `lean-kind` is diagnosed.
+        for body, expected in [
+            ("<h2 lean-params='(c : Char)'>Bad Heading</h2>", "Scoped 'lean-params' on <h2> requires an active 'lean-kind'"),
+            ("<section lean-type='Char'><p>Body.</p></section>", "Scoped 'lean-type' on <section> requires an active 'lean-kind'"),
+            ("<div data-lean-params='(c : Char)'><p>Body.</p></div>", "Scoped 'data-lean-params' on <div> requires an active 'lean-kind'"),
+            ("<p><dfn data-lean-value-type=''>empty</dfn></p>", "Attribute 'data-lean-value-type' expects a non-empty Lean type expression."),
+            ("<p><dfn lean-name='bad name'>bad</dfn></p>", "Attribute 'lean-name' expects a valid Lean identifier"),
+        ]:
+            dBad, mBad, _ = _buildSpec(body, extraMetadata="Lean-Namespace: Synth\n")
+            try:
+                joined = "\n".join(mBad)
+                self.assertIn(expected, joined, f"Expected {expected!r} for {body!r}, got: {joined}")
             finally:
                 dBad.close()
 

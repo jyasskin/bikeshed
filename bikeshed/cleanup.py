@@ -140,12 +140,14 @@ def cleanupHTML(doc: t.SpecT) -> None:
 
     # Strip internal `data-lean*` attributes and any `data-lean*` on non-`<dfn>` elements
     # (preserving only `PUBLIC_DATA_LEAN_ATTRS` on opted-in `<dfn>`s, heading-hosted dfns
-    # `<h2..h6 data-dfn-type>`, and anonymous `<div data-algorithm>`s).
-    # Internal `bs-lean*` attributes in `Element.rareBs` are preserved for in-memory consumers.
+    # `<h2..h6 data-dfn-type>`, and anonymous `<div data-algorithm>`s, and never inside `.theorem`).
+    # Internal `bs-lean*` attributes in `Element.rareBs` are preserved for in-memory consumers
+    # (and are never serialized into published HTML).
+    theoremClasses = frozenset({"theorem", doc.md.theoremClass or "theorem"})
     for el in doc.document.iterElements():
         if not el.attrs:
             continue
-        isPublicLeanHost = (
+        isPublicLeanHost = not lean.isInsideTheorem(el, theoremClasses) and (
             (el.tag == "dfn" and not el.hasAttr("bs-lean-ignore"))
             or (el.tag in dfnElements and el.hasAttr("data-dfn-type") and not el.hasAttr("bs-lean-ignore"))
             or (el.tag == "div" and el.hasAttr("data-algorithm") and el.hasAttr("bs-anonymous-lean-algo"))
@@ -153,7 +155,10 @@ def cleanupHTML(doc: t.SpecT) -> None:
         toRemove = [
             k
             for k in el.attrs
-            if (k == "data-lean" or k.startswith("data-lean-"))
+            if (
+                k in ("data-lean", "bs-lean", "lean")
+                or k.startswith(("data-lean-", "bs-lean-", "lean-"))
+            )
             and (not isPublicLeanHost or k not in lean.PUBLIC_DATA_LEAN_ATTRS)
         ]
         if toRemove:

@@ -44,7 +44,7 @@ PUBLIC_DATA_LEAN_ATTRS: frozenset[str] = frozenset(
 _INPUT_PUBLIC_DATA_LEAN_ATTRS: frozenset[str] = PUBLIC_DATA_LEAN_ATTRS - DERIVED_DATA_LEAN_ATTRS
 _PUBLIC_LEAN_SUFFIXES: frozenset[str] = frozenset(a.removeprefix("data-lean-") for a in PUBLIC_DATA_LEAN_ATTRS)
 
-# All 19 valid canonical input `bs-lean` / `bs-lean-*` attributes stored in `Element.rareBs`.
+# All 20 valid canonical input `bs-lean` / `bs-lean-*` attributes stored in `Element.rareBs`.
 VALID_BS_LEAN_ATTRS: frozenset[str] = frozenset(
     v for v in ATTR_SHORTCUTS.values() if v == "bs-lean" or v.startswith("bs-lean-")
 )
@@ -308,7 +308,84 @@ def _validateMetadata(doc: t.SpecT) -> None:
             m.die(f"Invalid Lean-Import subDir '{imp.subDir}'. Expected '.' or a relative directory path.")
 
 
-def _validateElementAttrs(el: t.ElementT) -> None:
+def isInsideTheorem(el: t.ElementT, theoremClasses: frozenset[str] = frozenset({"theorem"})) -> bool:
+    """Return True if `el` or any ancestor carries a theorem class."""
+    cur: t.ElementT | None = el
+    while cur is not None:
+        if cur.classes and (cur.classes & theoremClasses):
+            return True
+        cur = cur.parent
+    return False
+
+
+def _stripLeanStringAndCharLiterals(sig: str) -> tuple[str, bool]:
+    """Replace Lean string and char literals with spaces; return `(stripped, closed)`."""
+    out: list[str] = []
+    i = 0
+    n = len(sig)
+    while i < n:
+        ch = sig[i]
+        if ch == '"':
+            out.append(" ")
+            i += 1
+            closed = False
+            while i < n:
+                if sig[i] == "\\" and i + 1 < n:
+                    i += 2
+                    continue
+                if sig[i] == '"':
+                    i += 1
+                    closed = True
+                    break
+                i += 1
+            if not closed:
+                return ("".join(out), False)
+            continue
+        if ch == "'" and (i == 0 or not (sig[i - 1].isalnum() or sig[i - 1] in ("_", "'"))):
+            j = i + 1
+            if j < n and sig[j] == "\\":
+                j += 2
+                while j < n and sig[j] != "'" and not sig[j].isspace():
+                    j += 1
+            elif j < n and sig[j] != "'":
+                j += 1
+            if j < n and sig[j] == "'":
+                out.append(" ")
+                i = j + 1
+                continue
+        out.append(ch)
+        i += 1
+    return ("".join(out), True)
+
+
+def validateLeanSignature(sig: str) -> str | None:
+    """Validate an internal `lean-signature` attribute; return an error reason or `None` if valid."""
+    val = sig.strip()
+    if not val:
+        return "Attribute 'lean-signature' expects a non-empty Lean theorem signature."
+    stripped, closed = _stripLeanStringAndCharLiterals(val)
+    if not closed:
+        return "Attribute 'lean-signature' contains an unterminated string literal."
+    stack: list[str] = []
+    pairs = {")": "(", "]": "[", "}": "{"}
+    for ch in stripped:
+        if ch in "([{":
+            stack.append(ch)
+        elif ch in ")]}":
+            if not stack or stack[-1] != pairs[ch]:
+                return "Attribute 'lean-signature' has unbalanced delimiters."
+            stack.pop()
+    if stack:
+        return "Attribute 'lean-signature' has unbalanced delimiters."
+    if ":=" in stripped or re.search(r"\bsorry\b", stripped):
+        return "Attribute 'lean-signature' must not contain ':=' or 'sorry'."
+    return None
+
+
+def _validateElementAttrs(
+    el: t.ElementT,
+    theoremClasses: frozenset[str] = frozenset({"theorem"}),
+) -> None:
     if el.attrs:
         for k, v in list(el.attrs.items()):
             if k == "lean" or k.startswith("lean-"):
@@ -352,6 +429,13 @@ def _validateElementAttrs(el: t.ElementT) -> None:
             m.die(f"Attribute '{displayKey}' expects a valid Lean identifier, got '{val}'.", el=el)
         elif k == "bs-lean-value-type" and not val:
             m.die("Attribute 'data-lean-value-type' expects a non-empty Lean type expression.", el=el)
+        elif k == "bs-lean-signature":
+            if not isInsideTheorem(el, theoremClasses):
+                m.die("Attribute 'lean-signature' is only allowed on theorem elements or items inside a theorem block.", el=el)
+            else:
+                sigErr = validateLeanSignature(v)
+                if sigErr is not None:
+                    m.die(sigErr, el=el)
     if "bs-lean-manual" in attrs and "bs-lean-ignore" in attrs:
         m.die("Element cannot have both 'lean-manual' and 'lean-ignore'.", el=el)
 
@@ -1422,12 +1506,13 @@ def processLean(doc: t.SpecT) -> None:
     _emitHeadMeta(doc)
     if doc.body is None:
         return
-    for el in doc.body.iterElements():
-        _validateElementAttrs(el)
     # Exclude `.theorem` (and custom `Theorem Class`) during Lean inference/walking
     # while leaving `doc.informativeClassSet` intact for normative link checks.
     theoremClass = doc.md.theoremClass or "theorem"
-    informativeClasses = doc.informativeClassSet | {"theorem", theoremClass}
+    theoremClasses = frozenset({"theorem", theoremClass})
+    for el in doc.body.iterElements():
+        _validateElementAttrs(el, theoremClasses)
+    informativeClasses = doc.informativeClassSet | theoremClasses
     root = h.findFirstByTag(doc.body, "main") or doc.body
     structForMap: dict[str, str] = {}
     setFamilyForMap: dict[str, str] = {}

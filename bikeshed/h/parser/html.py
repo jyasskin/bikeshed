@@ -128,6 +128,7 @@ ATTR_SHORTCUTS = {
     "lean-state-type": "bs-lean-state-type",
     "lean-injectable": "bs-lean-injectable",
     "lean-list-helper": "bs-lean-list-helper",
+    "lean-signature": "bs-lean-signature",
     # Internal-only Lean `data-lean*` spellings normalize into `bs-lean*` (`Element.rareBs`)
     # so they never serialize into published HTML.
     "data-lean": "bs-lean",
@@ -137,6 +138,7 @@ ATTR_SHORTCUTS = {
     "data-lean-spec-name-fn": "bs-lean-spec-name-fn",
     "data-lean-state-type": "bs-lean-state-type",
     "data-lean-injectable": "bs-lean-injectable",
+    "data-lean-signature": "bs-lean-signature",
 }
 
 _ASCII_TAGNAME_RE = re.compile(r"[a-zA-Z][a-zA-Z0-9._-]*")

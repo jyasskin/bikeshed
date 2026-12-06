@@ -648,11 +648,13 @@ Theorem: Custom class theorem holds.
             doc.close()
 
     def test_public_vs_internal_html_reflection_boundaries(self) -> None:
-        # Exercise ALL 15 PUBLIC_DATA_LEAN_ATTRS (12 author-input + 3 derived) and ALL 7 internal-only
+        # Exercise ALL 15 PUBLIC_DATA_LEAN_ATTRS (12 author-input + 3 derived) and ALL 8 internal-only
         # authoring attributes and verify published HTML reflects ONLY the 15 public attrs on `<dfn>` / anonymous `<div algorithm>`.
         self.assertEqual(len(lean.PUBLIC_DATA_LEAN_ATTRS), 15)
-        self.assertEqual(len(lean.VALID_BS_LEAN_ATTRS), 19)
+        self.assertEqual(len(lean.VALID_BS_LEAN_ATTRS), 20)
         self.assertEqual(len(lean.DERIVED_DATA_LEAN_ATTRS), 3)
+        self.assertIn("bs-lean-signature", lean.VALID_BS_LEAN_ATTRS)
+        self.assertNotIn("data-lean-signature", lean.PUBLIC_DATA_LEAN_ATTRS)
 
         doc, msgs, html = _buildSpec(
             """
@@ -964,6 +966,98 @@ A <a href='#t-box'>box rec</a> <dfn export id='t-alias-neg'>is not active</dfn> 
             self.assertEqual(byId["t-kind-override"].get("data-lean-kind"), "predicate")
         finally:
             doc.close()
+
+    def test_theorem_lean_signature_validation_and_zero_html_leakage(self) -> None:
+        doc, msgs, html = _buildSpec(
+            """
+<section lean>
+<h2>Theorem Signatures</h2>
+<p>The <dfn export id='c-tag'>default tag</dfn> is "<code>ok</code>".</p>
+
+<p class=theorem id='thm-p' lean lean-name='tag_nonempty' lean-signature='defaultTag ≠ ""'>
+The [=default tag=] is non-empty.
+</p>
+
+<div class=theorem id='thm-div' lean>
+  <p>Key properties:</p>
+  <ul>
+    <li id='thm-li-1' lean-name='prime_id' lean-signature="(x' : Nat) : x' = x'">Identity with prime binder.</li>
+    <li id='thm-li-2' lean-name='char_lit' lean-signature="(cs : List Char) : cs.head? ≠ some '\\uFEFF' → cs ≠ ['\\uFEFF']">Char literal escapes.</li>
+  </ul>
+</div>
+
+<p class=theorem id='thm-spans' lean>
+  <span id='thm-sp-1' lean-name='sp_one' lean-signature='(n : Nat) : n = n'>Reflexivity</span> and
+  <span id='thm-sp-2' data-lean-name='sp_two' lean-signature='(s : String) : s = ":=" → s ≠ ""'>string literal</span>.
+</p>
+</section>
+""",
+            extraMetadata="Lean-Namespace: Synth\n",
+        )
+        try:
+            self.assertEqual([x for x in msgs if "FATAL" in x or "ERROR" in x], [])
+            byId = h.idMap(doc)
+            self.assertEqual(byId["thm-p"].get("bs-lean-name"), "tag_nonempty")
+            self.assertEqual(byId["thm-p"].get("bs-lean-signature"), 'defaultTag ≠ ""')
+            self.assertEqual(byId["thm-li-1"].get("bs-lean-name"), "prime_id")
+            self.assertEqual(byId["thm-li-1"].get("bs-lean-signature"), "(x' : Nat) : x' = x'")
+            self.assertEqual(byId["thm-sp-1"].get("bs-lean-name"), "sp_one")
+            self.assertEqual(byId["thm-sp-2"].get("bs-lean-name"), "sp_two")
+
+            for elId in ("thm-p", "thm-div", "thm-li-1", "thm-li-2", "thm-spans", "thm-sp-1", "thm-sp-2"):
+                self.assertEqual(lean.extractDataLeanAttrs(byId[elId]), {}, f"Leaked data-lean on #{elId}")
+
+            leaks: list[str] = []
+
+            class _ThmScanner(HTMLParser):
+                def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+                    ad = dict(attrs)
+                    leanKeys = [
+                        k
+                        for k in ad
+                        if k in ("data-lean", "bs-lean", "lean")
+                        or k.startswith(("data-lean-", "bs-lean-", "lean-"))
+                    ]
+                    if leanKeys and tag != "dfn":
+                        leaks.append(f"<{tag} id={ad.get('id')!r}>: {leanKeys}")
+
+            _ThmScanner().feed(html)
+            self.assertEqual(leaks, [], f"Leaked Lean attrs on theorem elements:\n" + "\n".join(leaks))
+            for secret in ("tag_nonempty", "prime_id", "char_lit", "sp_one", "sp_two", "lean-signature"):
+                self.assertNotIn(secret, html)
+        finally:
+            doc.close()
+
+        # Custom `Theorem Class:` accepts `lean-signature`.
+        docCustom, msgsCustom, htmlCustom = _buildSpec(
+            """
+<p class=custom-thm id='cthm' lean-name='ok_thm' lean-signature='True'>Custom theorem class.</p>
+""",
+            extraMetadata="Lean-Namespace: Synth\nTheorem Class: custom-thm\n",
+        )
+        try:
+            self.assertEqual([x for x in msgsCustom if "FATAL" in x or "ERROR" in x], [])
+            self.assertEqual(h.idMap(docCustom)["cthm"].get("bs-lean-signature"), "True")
+            self.assertNotIn("ok_thm", htmlCustom)
+        finally:
+            docCustom.close()
+
+        # Negative validation checks for `lean-signature`.
+        badCases = [
+            ("<p lean-name='bad' lean-signature='True'>Not a theorem.</p>", "only allowed on theorem"),
+            ("<p class=theorem lean-name='bad' lean-signature='   '>Empty sig.</p>", "non-empty"),
+            ("<p class=theorem lean-name='bad' lean-signature='(x : Nat : x = x'>Unbalanced.</p>", "unbalanced"),
+            ("<p class=theorem lean-name='bad' lean-signature='(x : Nat) : x = x := rfl'>Has assign.</p>", "':=' or 'sorry'"),
+            ("<p class=theorem lean-name='bad' lean-signature='(x : Nat) : sorry'>Has sorry.</p>", "':=' or 'sorry'"),
+            ('<p class=theorem lean-name="bad" lean-signature=\'(s : String) : s = "unterminated\'>Unterm.</p>', "unterminated"),
+        ]
+        for body, expectedSubstr in badCases:
+            dBad, mBad, _ = _buildSpec(body, extraMetadata="Lean-Namespace: Synth\n")
+            try:
+                joined = "\n".join(mBad)
+                self.assertIn(expectedSubstr, joined, f"Expected {expectedSubstr!r} for {body!r}, got: {joined}")
+            finally:
+                dBad.close()
 
 
 if __name__ == "__main__":

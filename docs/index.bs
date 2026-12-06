@@ -5651,7 +5651,7 @@ computes deterministic normalized symbol metadata on definitions,
 reflects only the 15 [[#lean-attrs-public|public `data-lean-*` attributes]]
 onto opted-in `<dfn>` elements (and anonymous opted-in `<div algorithm>`s) in published HTML
 (aligned with [spec-dfn-contract](https://github.com/speced/spec-dfn-contract)),
-and preserves all 19 input `bs-lean*` attributes (plus the 3 derived attributes) on the in-memory DOM for downstream compilers.
+and preserves all 20 input `bs-lean*` attributes (plus the 3 derived attributes) on the in-memory DOM for downstream compilers.
 
 See [[#md-lean]] for the 3 document-level `Lean-*` metadata keys
 (`Lean-Namespace`, `Lean-Root`, and `Lean-Import`).
@@ -5831,6 +5831,8 @@ and reports fatal errors for:
 	`lean-elem-fn`, `lean-list-helper`, `lean-refined-type`, `lean-state-type`,
 	as well as [=Lean-Namespace=] and [=Lean-Import=]).
 * Empty `lean-value-type` attributes.
+* Invalid `lean-signature` attributes
+	(empty, unbalanced delimiters, containing `:=` or `sorry`, or placed outside a theorem element).
 * Conflicting `lean-manual` and `lean-ignore` on the same element.
 
 
@@ -5853,13 +5855,13 @@ Lean Attribute and Value Reference {#lean-reference}
 
 ### Authoring Attributes (`lean` / `lean-*`) ### {#lean-attrs}
 
-Bikeshed's HTML parser accepts the 19 `lean` / `lean-*` authoring attributes below
+Bikeshed's HTML parser accepts the 20 `lean` / `lean-*` authoring attributes below
 (and stores them internally as `bs-lean` / `bs-lean-*` in `Element.rareBs` for in-memory consumers).
 Published HTML reflects **only the 15 public attributes** in [[#lean-attrs-public]]
 (12 author-input attributes plus 3 output-only derived attributes: `data-lean-module`, `data-lean-member-of`, and `data-lean-field`)
 on opted-in `<dfn>` elements, heading-hosted definitions (`<h2>`–`<h6>` carrying `dfn`), and anonymous opted-in `<div algorithm>`s;
-the **7 internal-only authoring attributes** in [[#lean-attrs-internal]]
-and all attributes on non-definition containers (including plain scoping headings) are never serialized into published HTML.
+the **8 internal-only authoring attributes** in [[#lean-attrs-internal]]
+and all attributes on non-definition containers (including plain scoping headings and `.theorem` blocks) are never serialized into published HTML.
 
 #### Public Reflected Attributes (15 `data-lean-*` on `<dfn>` / `<hN dfn>` / Anonymous `<div algorithm>`) #### {#lean-attrs-public}
 
@@ -5914,7 +5916,7 @@ and all attributes on non-definition containers (including plain scoping heading
 : `lean-list-helper` (`data-lean-list-helper`)
 :: Auxiliary list-level helper name emitted for a `set` or `predicate`.
 
-#### Internal-Only Attributes (7 In-Memory `bs-lean*`, Stripped from Published HTML) #### {#lean-attrs-internal}
+#### Internal-Only Attributes (8 In-Memory `bs-lean*`, Stripped from Published HTML) #### {#lean-attrs-internal}
 
 : `lean` (`bs-lean`)
 :: Boolean opt-in marker; optional whenever any other `lean-*` attribute except `lean-ignore` is present.
@@ -5937,6 +5939,10 @@ and all attributes on non-definition containers (including plain scoping heading
 
 : `lean-injectable` (`bs-lean-injectable`)
 :: Declares injectable helper hooks or parameters for an algorithm.
+
+: `lean-signature` (`bs-lean-signature`)
+:: Explicit Lean theorem binder and proposition signature on a `.theorem` element (or an item such as `<li>`, `<p>`, or `<span>` inside one).
+	Must be non-empty, have balanced delimiters, and contain neither `:=` nor `sorry`; never serialized into published HTML.
 
 
 ### Valid `lean-kind` Values ### {#lean-kinds}
